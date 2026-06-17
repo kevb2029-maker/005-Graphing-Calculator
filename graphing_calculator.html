@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Graphing Calculator</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:#F5F0E8;color:#000;font-family:'Courier New',monospace;font-size:13px;height:100vh;display:flex;flex-direction:column;overflow:hidden;user-select:none}
+.header{background:#EDE8DC;border-bottom:2px solid #8B4513;padding:6px 14px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+.header h1{font-size:15px;font-weight:bold;color:#8B4513;letter-spacing:1px}
+.header-hint{margin-left:auto;font-size:11px;color:#555}
+.layout{display:flex;flex:1;overflow:hidden;min-height:0}
+.sidebar{width:272px;background:#EDE8DC;border-right:2px solid #8B4513;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+.tabs{display:flex;border-bottom:1px solid #8B4513;flex-shrink:0}
+.tab{flex:1;padding:5px 2px;background:transparent;border:none;cursor:pointer;font-family:inherit;font-size:11px;color:#555;border-bottom:2px solid transparent}
+.tab.on{color:#8B4513;border-bottom-color:#8B4513;background:#F5F0E8}
+.tab:hover:not(.on){background:#E8E0D0}
+.pane{display:none;flex:1;overflow-y:auto;padding:8px;flex-direction:column;gap:7px}
+.pane.on{display:flex}
+/* function entries */
+.fn-card{background:#F5F0E8;border:1px solid #A09070;border-radius:3px;padding:6px;display:flex;flex-direction:column;gap:4px}
+.fn-row{display:flex;align-items:center;gap:5px}
+.swatch{width:16px;height:16px;border-radius:3px;border:1px solid #888;cursor:pointer;flex-shrink:0}
+.fn-lbl{font-size:11px;color:#555;min-width:44px;flex-shrink:0}
+.fn-in{flex:1;background:#E8E0D0;border:1px solid #A09070;color:#000;font-family:inherit;font-size:12px;padding:3px 5px;border-radius:2px;outline:none}
+.fn-in:focus{border-color:#8B4513}
+.fn-in.err{border-color:#c00;background:#fff0f0}
+.ico-btn{width:22px;height:22px;border:1px solid #A09070;background:#E8E0D0;cursor:pointer;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.ico-btn:hover{background:#D0C8B8}
+.del-btn{color:#a00}
+.del-btn:hover{background:#ffd0d0}
+.mode-sel{flex:1;background:#E8E0D0;border:1px solid #A09070;color:#000;font-family:inherit;font-size:11px;padding:2px 4px;border-radius:2px}
+.add-btn{background:#5A7A3A;color:#fff;border:none;cursor:pointer;font-family:inherit;font-size:12px;padding:6px 10px;border-radius:3px;text-align:center;flex-shrink:0}
+.add-btn:hover{background:#4a6a2a}
+.hint{font-size:10px;color:#666;line-height:1.4}
+/* window */
+.grp{background:#F5F0E8;border:1px solid #A09070;border-radius:3px;padding:8px;display:flex;flex-direction:column;gap:5px}
+.grp-lbl{font-size:11px;color:#555;font-weight:bold}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.inp-grp{display:flex;flex-direction:column;gap:2px}
+.inp-grp span{font-size:10px;color:#555}
+.w-in{background:#E8E0D0;border:1px solid #A09070;color:#000;font-family:inherit;font-size:12px;padding:3px 5px;border-radius:2px;width:100%;outline:none}
+.w-in:focus{border-color:#8B4513}
+.btn{background:#A09070;color:#000;border:1px solid #8B4513;cursor:pointer;font-family:inherit;font-size:12px;padding:5px 10px;border-radius:3px}
+.btn:hover{background:#9C8868}
+.btn.on{background:#8B4513;color:#fff}
+.btn-row{display:flex;gap:5px;flex-wrap:wrap}
+/* analysis */
+.sec-lbl{font-size:11px;color:#555;font-weight:bold}
+.row{display:flex;gap:5px;align-items:center;font-size:11px}
+.row span{flex-shrink:0}
+.s-in{background:#E8E0D0;border:1px solid #A09070;color:#000;font-family:inherit;font-size:11px;padding:2px 4px;border-radius:2px;width:62px}
+.s-sel{flex:1;background:#E8E0D0;border:1px solid #A09070;color:#000;font-family:inherit;font-size:11px;padding:2px 4px;border-radius:2px}
+.result{background:#F5F0E8;border:1px solid #8B4513;border-radius:3px;padding:5px 8px;font-size:12px;color:#000;display:none}
+/* canvas */
+.canvas-area{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.toolbar{background:#EDE8DC;border-bottom:1px solid #A09070;padding:4px 8px;display:flex;align-items:center;gap:5px;flex-shrink:0;flex-wrap:wrap}
+.t-btn{background:#E8E0D0;border:1px solid #A09070;cursor:pointer;font-family:inherit;font-size:11px;padding:4px 9px;border-radius:3px;color:#000}
+.t-btn:hover{background:#D0C8B8}
+.t-btn.on{background:#8B4513;color:#fff;border-color:#8B4513}
+.sep{width:1px;height:20px;background:#A09070;flex-shrink:0}
+.canvas-wrap{flex:1;position:relative;overflow:hidden;min-height:0}
+#graph{position:absolute;top:0;left:0;width:100%;height:100%;cursor:crosshair;display:block}
+.statusbar{background:#EDE8DC;border-top:1px solid #A09070;padding:3px 10px;font-size:11px;color:#555;display:flex;gap:16px;flex-shrink:0;align-items:center}
+.statusbar b{color:#000}
+#trace-msg{color:#8B4513;font-weight:bold;flex:1}
+/* table */
+.vtbl{width:100%;border-collapse:collapse;font-size:11px}
+.vtbl th{background:#E0D8C8;padding:3px 6px;text-align:right;border:1px solid #A09070;color:#555}
+.vtbl td{padding:2px 6px;text-align:right;border:1px solid #CCBFA0}
+.vtbl tr:nth-child(even) td{background:#F0EAE0}
+/* color picker */
+.cpicker{position:fixed;z-index:999;background:#F5F0E8;border:1px solid #8B4513;border-radius:3px;padding:5px;display:flex;flex-wrap:wrap;gap:4px;width:164px}
+.cp-opt{width:20px;height:20px;border-radius:3px;cursor:pointer;border:2px solid transparent}
+.cp-opt:hover,.cp-opt.on{border-color:#000}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:#EDE8DC}::-webkit-scrollbar-thumb{background:#A09070;border-radius:3px}::-webkit-scrollbar-thumb:hover{background:#8B4513}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>GRAPHING CALCULATOR</h1>
+  <span class="header-hint">Scroll to zoom · Drag to pan · T=trace · Esc=pan</span>
+</div>
+<div class="layout">
+  <div class="sidebar">
+    <div class="tabs">
+      <button class="tab on" data-tab="fn">Functions</button>
+      <button class="tab" data-tab="win">Window</button>
+      <button class="tab" data-tab="ana">Analysis</button>
+      <button class="tab" data-tab="tbl">Table</button>
+    </div>
+    <!-- FUNCTIONS -->
+    <div id="pane-fn" class="pane on">
+      <div id="fn-list"></div>
+      <button class="add-btn" id="add-fn">+ Add Function</button>
+      <div class="hint">Variables: x (cartesian), t/theta (polar/parametric)<br>
+      Functions: sin cos tan asin acos atan sinh cosh sqrt abs log ln exp floor ceil round sign<br>
+      Constants: pi e</div>
+    </div>
+    <!-- WINDOW -->
+    <div id="pane-win" class="pane">
+      <div class="grp">
+        <div class="grp-lbl">X Axis</div>
+        <div class="two-col">
+          <div class="inp-grp"><span>Min</span><input class="w-in" id="xmin" value="-10"></div>
+          <div class="inp-grp"><span>Max</span><input class="w-in" id="xmax" value="10"></div>
+        </div>
+      </div>
+      <div class="grp">
+        <div class="grp-lbl">Y Axis</div>
+        <div class="two-col">
+          <div class="inp-grp"><span>Min</span><input class="w-in" id="ymin" value="-7.5"></div>
+          <div class="inp-grp"><span>Max</span><input class="w-in" id="ymax" value="7.5"></div>
+        </div>
+      </div>
+      <div class="grp">
+        <div class="grp-lbl">Parametric / Polar</div>
+        <div class="two-col">
+          <div class="inp-grp"><span>t Min</span><input class="w-in" id="tmin" value="0"></div>
+          <div class="inp-grp"><span>t Max</span><input class="w-in" id="tmax" value="6.2832"></div>
+        </div>
+        <div class="inp-grp"><span>Steps</span><input class="w-in" id="tsteps" value="2000"></div>
+      </div>
+      <button class="btn" id="apply-win">Apply Window</button>
+      <div class="grp-lbl">Presets</div>
+      <div class="btn-row">
+        <button class="btn" data-preset="standard">Standard</button>
+        <button class="btn" data-preset="trig">Trig</button>
+        <button class="btn" data-preset="unit">Unit Circle</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn" data-preset="fit">Fit Y</button>
+        <button class="btn" data-preset="zi">Zoom In</button>
+        <button class="btn" data-preset="zo">Zoom Out</button>
+      </div>
+      <div class="grp">
+        <div class="grp-lbl">Display</div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="chk-grid" checked> Grid lines</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="chk-axes" checked> Axes</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="chk-labels" checked> Axis labels</label>
+      </div>
+    </div>
+    <!-- ANALYSIS -->
+    <div id="pane-ana" class="pane">
+      <div class="sec-lbl">Zero Finder</div>
+      <div class="grp">
+        <div class="row"><span>f(x):</span><select class="s-sel" id="z-fn"></select></div>
+        <div class="row"><span>Near x:</span><input class="s-in" id="z-x" value="0"></div>
+        <button class="btn" id="btn-zero">Find Zero</button>
+        <div class="result" id="r-zero"></div>
+      </div>
+      <div class="sec-lbl">Local Extrema</div>
+      <div class="grp">
+        <div class="row"><span>f(x):</span><select class="s-sel" id="ex-fn"></select></div>
+        <div class="row"><span>Near x:</span><input class="s-in" id="ex-x" value="0"></div>
+        <div class="btn-row">
+          <button class="btn" id="btn-min">Find Min</button>
+          <button class="btn" id="btn-max">Find Max</button>
+        </div>
+        <div class="result" id="r-ex"></div>
+      </div>
+      <div class="sec-lbl">Definite Integral</div>
+      <div class="grp">
+        <div class="row"><span>f(x):</span><select class="s-sel" id="int-fn"></select></div>
+        <div class="row"><span>a:</span><input class="s-in" id="int-a" value="-1"><span>b:</span><input class="s-in" id="int-b" value="1"></div>
+        <button class="btn" id="btn-int">Calculate ∫</button>
+        <div class="result" id="r-int"></div>
+      </div>
+      <div class="sec-lbl">Intersection</div>
+      <div class="grp">
+        <div class="row"><span>f₁:</span><select class="s-sel" id="ix-f1"></select></div>
+        <div class="row"><span>f₂:</span><select class="s-sel" id="ix-f2"></select></div>
+        <div class="row"><span>Near x:</span><input class="s-in" id="ix-x" value="0"></div>
+        <button class="btn" id="btn-ix">Find Intersection</button>
+        <div class="result" id="r-ix"></div>
+      </div>
+      <div class="sec-lbl">Derivative at Point</div>
+      <div class="grp">
+        <div class="row"><span>f(x):</span><select class="s-sel" id="dv-fn"></select></div>
+        <div class="row"><span>x =</span><input class="s-in" id="dv-x" value="0"></div>
+        <button class="btn" id="btn-dv">Compute f′(x)</button>
+        <div class="result" id="r-dv"></div>
+      </div>
+    </div>
+    <!-- TABLE -->
+    <div id="pane-tbl" class="pane">
+      <div class="grp">
+        <div class="row"><span>f(x):</span><select class="s-sel" id="tbl-fn"></select></div>
+        <div class="row"><span>Start:</span><input class="s-in" id="tbl-s" value="-5"></div>
+        <div class="row"><span>End:</span><input class="s-in" id="tbl-e" value="5"></div>
+        <div class="row"><span>Step:</span><input class="s-in" id="tbl-st" value="1"></div>
+        <button class="btn" id="btn-tbl">Generate Table</button>
+      </div>
+      <div id="tbl-out" style="overflow-x:auto;font-size:11px"></div>
+    </div>
+  </div>
+  <div class="canvas-area">
+    <div class="toolbar">
+      <button class="t-btn on" data-tool="pan">Pan</button>
+      <button class="t-btn" data-tool="trace">Trace</button>
+      <button class="t-btn" data-tool="tangent">Tangent</button>
+      <button class="t-btn" data-tool="shade">Shade ∫</button>
+      <div class="sep"></div>
+      <button class="t-btn" id="tb-zi">＋ Zoom</button>
+      <button class="t-btn" id="tb-zo">－ Zoom</button>
+      <button class="t-btn" id="tb-reset">Reset</button>
+      <div class="sep"></div>
+      <button class="t-btn" id="tb-clear">Clear Marks</button>
+      <button class="t-btn" id="tb-png">Save PNG</button>
+    </div>
+    <div class="canvas-wrap"><canvas id="graph"></canvas></div>
+    <div class="statusbar">
+      <div>x: <b id="sx">–</b></div>
+      <div>y: <b id="sy">–</b></div>
+      <div id="trace-msg"></div>
+    </div>
+  </div>
+</div>
+<script>
+// ── PALETTE ──────────────────────────────────────────────────
+const FN_COLORS = ['#C0392B','#2980B9','#27AE60','#8E44AD','#D35400','#16A085','#C0A000','#884400'];
+const CP_COLORS = ['#C0392B','#E74C3C','#E67E22','#F39C12','#D4AC0D','#27AE60','#2ECC71','#16A085','#1ABC9C','#2980B9','#3498DB','#9B59B6','#8E44AD','#34495E','#2C3E50','#884400','#8B4513','#000000'];
+
+// ── STATE ────────────────────────────────────────────────────
+const S = {
+  fns: [],
+  view: { xMin:-10, xMax:10, yMin:-7.5, yMax:7.5 },
+  tMin:0, tMax:Math.PI*2, tSteps:2000,
+  tool:'pan',
+  grid:true, axes:true, labels:true,
+  markers:[],
+  drag:null,
+  traceX:null,
+  shadePts:[], shadeFnIdx:0, shading:null,
+  tangentX:null,
+};
+
+// ── CANVAS ───────────────────────────────────────────────────
+const cv = document.getElementById('graph');
+const cx = cv.getContext('2d');
+
+function resize() {
+  const w = cv.parentElement;
+  cv.width = w.clientWidth;
+  cv.height = w.clientHeight;
+  render();
+}
+window.addEventListener('resize', resize);
+
+// ── COORD TRANSFORMS ─────────────────────────────────────────
+function w2s(wx, wy) {
+  const {xMin,xMax,yMin,yMax}=S.view;
+  return [(wx-xMin)/(xMax-xMin)*cv.width, (1-(wy-yMin)/(yMax-yMin))*cv.height];
+}
+function s2w(sx, sy) {
+  const {xMin,xMax,yMin,yMax}=S.view;
+  return [xMin+sx/cv.width*(xMax-xMin), yMin+(1-sy/cv.height)*(yMax-yMin)];
+}
+
+// ── SAFE EVALUATOR ───────────────────────────────────────────
+const BLOCK=/[;`]|window\b|document\b|fetch\b|XMLHttp|import\b|export\b|class\b|while\b|for\b|eval\b|alert\b|prompt\b|confirm\b|Function\b|prototype\b|__proto__\b|constructor\b|this\b|global\b|process\b|require\b|localStorage\b|sessionStorage\b/;
+const MK=Object.getOwnPropertyNames(Math);
+const MV=MK.map(k=>Math[k]);
+const FC=new Map();
+
+function prep(e){
+  if(!e||!e.trim())return null;
+  if(BLOCK.test(e))throw new Error('blocked');
+  return e.trim()
+    .replace(/\^/g,'**')
+    .replace(/\bln\s*\(/g,'log(')
+    .replace(/\blog(?!10)\s*\(/g,'log10(')
+    .replace(/\bpi\b/gi,'PI')
+    .replace(/(?<![a-zA-Z])e(?![a-zA-Z0-9_])/g,'E')
+    .replace(/(\d+\.?\d*)\s*([a-zA-Z_(])/g,'$1*$2')
+    .replace(/\)\s*([a-zA-Z_(])/g,')*$1')
+    .replace(/\bmod\b/g,'%');
+}
+
+function ev(expr, vars){
+  try{
+    const p=prep(expr); if(!p)return NaN;
+    const vk=Object.keys(vars), vv=Object.values(vars);
+    const key=p+'|'+vk.join(',');
+    let f=FC.get(key);
+    if(!f){
+      f=new Function(...vk,...MK,`"use strict";return(${p});`);
+      FC.set(key,f);
+    }
+    const r=f(...vv,...MV);
+    return typeof r==='number'?r:NaN;
+  }catch{return NaN;}
+}
+
+// ── RENDER ───────────────────────────────────────────────────
+function render(){
+  const W=cv.width,H=cv.height;
+  cx.clearRect(0,0,W,H);
+  cx.fillStyle='#F5F0E8'; cx.fillRect(0,0,W,H);
+  if(S.grid)drawGrid();
+  if(S.axes)drawAxes();
+  S.fns.forEach((f,i)=>{ if(f.on&&f.expr) drawFn(f,i); });
+  if(S.shading)drawShade();
+  if(S.tool==='trace'&&S.traceX!==null)drawTrace();
+  if(S.tool==='tangent'&&S.tangentX!==null)drawTangent();
+  drawMarkers();
+}
+
+function niceStep(range,divs){
+  const raw=range/divs, mag=Math.pow(10,Math.floor(Math.log10(raw)));
+  for(const c of[1,2,2.5,5,10]) if(c*mag>=raw) return c*mag;
+  return 10*mag;
+}
+
+function drawGrid(){
+  const{xMin,xMax,yMin,yMax}=S.view;
+  const W=cv.width,H=cv.height;
+  const xs=niceStep(xMax-xMin,10), ys=niceStep(yMax-yMin,8);
+  cx.strokeStyle='#D8D0C0'; cx.lineWidth=1; cx.setLineDash([]);
+  let x=Math.ceil(xMin/xs)*xs;
+  for(;x<=xMax;x+=xs){ const[sx]=w2s(x,0); cx.beginPath();cx.moveTo(sx,0);cx.lineTo(sx,H);cx.stroke(); }
+  let y=Math.ceil(yMin/ys)*ys;
+  for(;y<=yMax;y+=ys){ const[,sy]=w2s(0,y); cx.beginPath();cx.moveTo(0,sy);cx.lineTo(W,sy);cx.stroke(); }
+  if(!S.labels)return;
+  cx.fillStyle='#999'; cx.font='10px Courier New';
+  const[,aY]=w2s(0,0); const lY=Math.max(4,Math.min(H-14,aY+4));
+  cx.textAlign='center'; cx.textBaseline='top';
+  for(x=Math.ceil(xMin/xs)*xs;x<=xMax;x+=xs){
+    if(Math.abs(x)<xs*0.01)continue;
+    const[sx]=w2s(x,0); cx.fillText(fmt(x),sx,lY);
+  }
+  const[aX]=w2s(0,0); const lX=Math.max(30,Math.min(W-4,aX-4));
+  cx.textAlign='right'; cx.textBaseline='middle';
+  for(y=Math.ceil(yMin/ys)*ys;y<=yMax;y+=ys){
+    if(Math.abs(y)<ys*0.01)continue;
+    const[,sy]=w2s(0,y); cx.fillText(fmt(y),lX,sy);
+  }
+}
+
+function drawAxes(){
+  const{xMin,xMax,yMin,yMax}=S.view;
+  const W=cv.width,H=cv.height;
+  cx.strokeStyle='#2C2C20'; cx.lineWidth=1.5; cx.setLineDash([]);
+  if(yMin<=0&&yMax>=0){
+    const[,sy]=w2s(0,0);
+    cx.beginPath();cx.moveTo(0,sy);cx.lineTo(W,sy);cx.stroke();
+    cx.beginPath();cx.moveTo(W-7,sy-4);cx.lineTo(W,sy);cx.lineTo(W-7,sy+4);cx.stroke();
+    if(S.labels){cx.fillStyle='#333';cx.font='bold 11px Courier New';cx.textAlign='right';cx.textBaseline='bottom';cx.fillText('x',W-1,sy-1);}
+  }
+  if(xMin<=0&&xMax>=0){
+    const[sx]=w2s(0,0);
+    cx.beginPath();cx.moveTo(sx,H);cx.lineTo(sx,0);cx.stroke();
+    cx.beginPath();cx.moveTo(sx-4,7);cx.lineTo(sx,0);cx.lineTo(sx+4,7);cx.stroke();
+    if(S.labels){cx.fillStyle='#333';cx.font='bold 11px Courier New';cx.textAlign='left';cx.textBaseline='top';cx.fillText('y',sx+2,2);}
+  }
+}
+
+function drawFn(f,i){
+  switch(f.mode){
+    case'cartesian':drawCart(f,i);break;
+    case'polar':drawPolar(f);break;
+    case'parametric':drawParam(f);break;
+  }
+}
+
+function drawCart(f,i){
+  const{xMin,xMax}=S.view;
+  const steps=Math.max(cv.width*2,2000);
+  const dx=(xMax-xMin)/steps;
+  cx.strokeStyle=f.color; cx.lineWidth=2.5; cx.setLineDash([]);
+  cx.beginPath();
+  let prev=null, pen=false;
+  for(let n=0;n<=steps;n++){
+    const x=xMin+n*dx, y=ev(f.expr,{x});
+    if(!isFinite(y)){pen=false;continue;}
+    const[sx,sy]=w2s(x,y);
+    if(!pen){cx.moveTo(sx,sy);pen=true;}
+    else if(prev&&Math.abs(sy-prev[1])>cv.height*2){cx.moveTo(sx,sy);}
+    else cx.lineTo(sx,sy);
+    prev=[sx,sy];
+  }
+  cx.stroke();
+  // label near right edge
+  const lx=xMin+(xMax-xMin)*0.88;
+  const ly=ev(f.expr,{x:lx});
+  if(isFinite(ly)){
+    const[slx,sly]=w2s(lx,ly);
+    if(slx>=0&&slx<=cv.width&&sly>0&&sly<cv.height){
+      cx.fillStyle=f.color; cx.font='bold 12px Courier New';
+      cx.textAlign='left'; cx.textBaseline='bottom';
+      cx.fillText(`f${i+1}`,slx+4,sly-2);
+    }
+  }
+}
+
+function drawPolar(f){
+  const{tMin,tMax,tSteps}=S;
+  const dt=(tMax-tMin)/tSteps;
+  cx.strokeStyle=f.color; cx.lineWidth=2.5; cx.setLineDash([]);
+  cx.beginPath(); let pen=false;
+  for(let n=0;n<=tSteps;n++){
+    const theta=tMin+n*dt;
+    const r=ev(f.expr,{t:theta,theta});
+    if(!isFinite(r)){pen=false;continue;}
+    const[sx,sy]=w2s(r*Math.cos(theta),r*Math.sin(theta));
+    if(!pen){cx.moveTo(sx,sy);pen=true;}else cx.lineTo(sx,sy);
+  }
+  cx.stroke();
+}
+
+function drawParam(f){
+  if(!f.expr||!f.expr2)return;
+  const{tMin,tMax,tSteps}=S;
+  const dt=(tMax-tMin)/tSteps;
+  cx.strokeStyle=f.color; cx.lineWidth=2.5; cx.setLineDash([]);
+  cx.beginPath(); let pen=false;
+  for(let n=0;n<=tSteps;n++){
+    const t=tMin+n*dt;
+    const x=ev(f.expr,{t}), y=ev(f.expr2,{t});
+    if(!isFinite(x)||!isFinite(y)){pen=false;continue;}
+    const[sx,sy]=w2s(x,y);
+    if(!pen){cx.moveTo(sx,sy);pen=true;}else cx.lineTo(sx,sy);
+  }
+  cx.stroke();
+}
+
+function drawTrace(){
+  const fns=S.fns.filter(f=>f.on&&f.expr&&f.mode==='cartesian');
+  if(!fns.length)return;
+  const x=S.traceX;
+  const[sx]=w2s(x,0);
+  cx.strokeStyle='rgba(0,0,0,0.25)'; cx.lineWidth=1; cx.setLineDash([4,4]);
+  cx.beginPath();cx.moveTo(sx,0);cx.lineTo(sx,cv.height);cx.stroke();
+  cx.setLineDash([]);
+  const vals=[];
+  fns.forEach((f,i)=>{
+    const y=ev(f.expr,{x});
+    if(!isFinite(y))return;
+    const[,sy]=w2s(x,y);
+    cx.fillStyle=f.color; cx.beginPath();cx.arc(sx,sy,5,0,Math.PI*2);cx.fill();
+    cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.stroke();
+    vals.push({color:f.color,y});
+  });
+  // tooltip
+  if(vals.length){
+    const lines=[`x = ${fmt(x)}`,...vals.map((v,i)=>`f${i+1} = ${fmt(v.y)}`)];
+    cx.font='12px Courier New';
+    const tw=Math.max(...lines.map(l=>cx.measureText(l).width));
+    const lh=16, pad=6;
+    const bw=tw+pad*2, bh=lines.length*lh+pad*2;
+    let bx=sx+12, by=12;
+    if(bx+bw>cv.width)bx=sx-bw-12;
+    if(by+bh>cv.height)by=cv.height-bh-8;
+    cx.fillStyle='rgba(240,235,220,0.93)'; cx.fillRect(bx,by,bw,bh);
+    cx.strokeStyle='#8B4513'; cx.lineWidth=1; cx.strokeRect(bx,by,bw,bh);
+    lines.forEach((l,i)=>{
+      cx.fillStyle=i===0?'#555':(vals[i-1]?.color||'#000');
+      cx.textAlign='left'; cx.textBaseline='top';
+      cx.fillText(l,bx+pad,by+pad+i*lh);
+    });
+    document.getElementById('trace-msg').textContent=`x=${fmt(x)} `+vals.map((v,i)=>`f${i+1}=${fmt(v.y)}`).join(' ');
+  }
+}
+
+function drawTangent(){
+  const fns=S.fns.filter(f=>f.on&&f.expr&&f.mode==='cartesian');
+  if(!fns.length)return;
+  const f=fns[0];
+  const x0=S.tangentX;
+  const h=(S.view.xMax-S.view.xMin)*1e-7;
+  const y0=ev(f.expr,{x:x0});
+  const slope=(ev(f.expr,{x:x0+h})-ev(f.expr,{x:x0-h}))/(2*h);
+  if(!isFinite(y0)||!isFinite(slope))return;
+  const{xMin,xMax}=S.view;
+  const[sx0,sy0]=w2s(x0,y0);
+  const[sx1,sy1]=w2s(xMin,y0+slope*(xMin-x0));
+  const[sx2,sy2]=w2s(xMax,y0+slope*(xMax-x0));
+  cx.strokeStyle=f.color; cx.lineWidth=1.5; cx.setLineDash([6,4]);
+  cx.beginPath();cx.moveTo(sx1,sy1);cx.lineTo(sx2,sy2);cx.stroke();
+  cx.setLineDash([]);
+  cx.fillStyle=f.color; cx.beginPath();cx.arc(sx0,sy0,5,0,Math.PI*2);cx.fill();
+  cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.stroke();
+  cx.fillStyle=f.color; cx.font='12px Courier New';cx.textAlign='left';cx.textBaseline='bottom';
+  cx.fillText(`f′ = ${fmt(slope)}`,sx0+8,sy0-4);
+  document.getElementById('trace-msg').textContent=`(${fmt(x0)}, ${fmt(y0)})  slope = ${fmt(slope)}`;
+}
+
+function drawShade(){
+  const{fnIdx,a,b}=S.shading;
+  const f=S.fns[fnIdx]; if(!f||!f.expr)return;
+  const steps=2000, dx=(b-a)/steps;
+  const rgba=hexRgba(f.color,0.22);
+  cx.fillStyle=rgba;
+  cx.beginPath();
+  const[ax,ay]=w2s(a,0); cx.moveTo(ax,ay);
+  for(let n=0;n<=steps;n++){
+    const x=a+n*dx, y=ev(f.expr,{x});
+    const[sx,sy]=w2s(x,isFinite(y)?y:0); cx.lineTo(sx,sy);
+  }
+  const[bx,by]=w2s(b,0); cx.lineTo(bx,by); cx.closePath(); cx.fill();
+  cx.strokeStyle=f.color; cx.lineWidth=1; cx.setLineDash([4,4]);
+  cx.beginPath(); cx.moveTo(ax,ay);
+  for(let n=0;n<=steps;n++){
+    const x=a+n*dx,y=ev(f.expr,{x});
+    const[sx,sy]=w2s(x,isFinite(y)?y:0); cx.lineTo(sx,sy);
+  }
+  cx.lineTo(bx,by); cx.stroke(); cx.setLineDash([]);
+}
+
+function drawMarkers(){
+  S.markers.forEach(m=>{
+    const[sx,sy]=w2s(m.x,m.y);
+    if(sx<-20||sx>cv.width+20||sy<-20||sy>cv.height+20)return;
+    cx.fillStyle=m.color; cx.strokeStyle='#fff'; cx.lineWidth=2;
+    cx.beginPath();cx.arc(sx,sy,6,0,Math.PI*2);cx.fill();cx.stroke();
+    if(m.label){
+      cx.font='bold 10px Courier New';
+      const txt=m.label; const tw=cx.measureText(txt).width;
+      let lx=sx+9,ly=sy-9;
+      if(lx+tw>cv.width)lx=sx-tw-9;
+      cx.fillStyle='rgba(245,240,232,0.9)';cx.fillRect(lx-2,ly-11,tw+4,14);
+      cx.fillStyle=m.color;cx.textAlign='left';cx.textBaseline='alphabetic';
+      cx.fillText(txt,lx,ly);
+    }
+  });
+}
+
+function hexRgba(h,a){
+  const r=parseInt(h.slice(1,3),16),g=parseInt(h.slice(3,5),16),b=parseInt(h.slice(5,7),16);
+  return`rgba(${r},${g},${b},${a})`;
+}
+
+// ── FORMAT ───────────────────────────────────────────────────
+function fmt(n,p=6){
+  if(!isFinite(n))return n>0?'∞':'-∞';
+  if(n===0)return'0';
+  if(Math.abs(n)>=1e7||Math.abs(n)<0.001)return n.toExponential(4);
+  return String(parseFloat(n.toPrecision(p)));
+}
+
+// ── NAVIGATION ───────────────────────────────────────────────
+function zoom(factor,cx_=cv.width/2,cy_=cv.height/2){
+  const[wx,wy]=s2w(cx_,cy_);
+  const v=S.view;
+  v.xMin=wx-(wx-v.xMin)*factor; v.xMax=wx+(v.xMax-wx)*factor;
+  v.yMin=wy-(wy-v.yMin)*factor; v.yMax=wy+(v.yMax-wy)*factor;
+  syncWin(); render();
+}
+
+function pan(dsx,dsy){
+  const v=S.view, W=cv.width,H=cv.height;
+  const dx=dsx/W*(v.xMax-v.xMin), dy=dsy/H*(v.yMax-v.yMin);
+  v.xMin-=dx; v.xMax-=dx; v.yMin+=dy; v.yMax+=dy;
+  syncWin(); render();
+}
+
+function syncWin(){
+  document.getElementById('xmin').value=fmt(S.view.xMin,5);
+  document.getElementById('xmax').value=fmt(S.view.xMax,5);
+  document.getElementById('ymin').value=fmt(S.view.yMin,5);
+  document.getElementById('ymax').value=fmt(S.view.yMax,5);
+}
+
+// ── FUNCTION LIST UI ─────────────────────────────────────────
+let fnId=0;
+function mkFn(expr='',color=null,mode='cartesian'){
+  return{id:fnId++,expr,expr2:'',mode,color:color||FN_COLORS[S.fns.length%FN_COLORS.length],on:true};
+}
+
+function renderFnList(){
+  const el=document.getElementById('fn-list');
+  el.innerHTML='';
+  S.fns.forEach((f,i)=>{
+    const d=document.createElement('div');
+    d.className='fn-card';
+    const lbl=f.mode==='cartesian'?`y${i+1}(x) =`
+              :f.mode==='polar'?`r${i+1}(t) =`
+              :`x${i+1}(t) =`;
+    const lbl2=`y${i+1}(t) =`;
+    d.innerHTML=`
+      <div class="fn-row">
+        <div class="swatch" style="background:${f.color}" data-i="${i}"></div>
+        <span class="fn-lbl">${lbl}</span>
+        <input class="fn-in" type="text" value="${esc(f.expr)}" data-i="${i}" data-f="expr"
+          placeholder="${f.mode==='cartesian'?'sin(x)':f.mode==='polar'?'1+cos(t)':'cos(t)'}" spellcheck="false">
+        <button class="ico-btn" data-tog="${i}" title="${f.on?'Hide':'Show'}">${f.on?'●':'○'}</button>
+        <button class="ico-btn del-btn" data-del="${i}" title="Delete">×</button>
+      </div>
+      ${f.mode==='parametric'?`
+      <div class="fn-row">
+        <div style="width:16px;flex-shrink:0"></div>
+        <span class="fn-lbl">${lbl2}</span>
+        <input class="fn-in" type="text" value="${esc(f.expr2)}" data-i="${i}" data-f="expr2"
+          placeholder="sin(t)" spellcheck="false">
+      </div>`:''}
+      <div class="fn-row">
+        <select class="mode-sel" data-ms="${i}">
+          <option value="cartesian"${f.mode==='cartesian'?' selected':''}>y = f(x)</option>
+          <option value="polar"${f.mode==='polar'?' selected':''}>Polar  r = f(t)</option>
+          <option value="parametric"${f.mode==='parametric'?' selected':''}>Parametric</option>
+        </select>
+      </div>`;
+    el.appendChild(d);
+  });
+  el.querySelectorAll('.fn-in').forEach(inp=>{
+    inp.addEventListener('input',e=>{
+      S.fns[+e.target.dataset.i][e.target.dataset.f]=e.target.value;
+      FC.clear(); render(); refreshSelects();
+    });
+  });
+  el.querySelectorAll('[data-tog]').forEach(b=>{
+    b.addEventListener('click',e=>{
+      const i=+e.target.dataset.tog; S.fns[i].on=!S.fns[i].on; renderFnList(); render();
+    });
+  });
+  el.querySelectorAll('[data-del]').forEach(b=>{
+    b.addEventListener('click',e=>{
+      S.fns.splice(+e.target.dataset.del,1); renderFnList(); refreshSelects(); render();
+    });
+  });
+  el.querySelectorAll('[data-ms]').forEach(s=>{
+    s.addEventListener('change',e=>{
+      S.fns[+e.target.dataset.ms].mode=e.target.value; FC.clear(); renderFnList(); render();
+    });
+  });
+  el.querySelectorAll('.swatch').forEach(sw=>{
+    sw.addEventListener('click',e=>showCp(+e.target.dataset.i,e.target));
+  });
+}
+
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+// ── COLOR PICKER ─────────────────────────────────────────────
+let cpEl=null;
+function showCp(idx,anchor){
+  if(cpEl){cpEl.remove();cpEl=null;return;}
+  cpEl=document.createElement('div');cpEl.className='cpicker';
+  CP_COLORS.forEach(c=>{
+    const o=document.createElement('div');o.className='cp-opt'+(c===S.fns[idx].color?' on':'');
+    o.style.background=c;
+    o.addEventListener('click',()=>{S.fns[idx].color=c;cpEl.remove();cpEl=null;renderFnList();render();});
+    cpEl.appendChild(o);
+  });
+  const r=anchor.getBoundingClientRect();
+  cpEl.style.left=r.left+'px'; cpEl.style.top=(r.bottom+4)+'px';
+  document.body.appendChild(cpEl);
+  setTimeout(()=>{ document.addEventListener('click',function h(e){if(!cpEl?.contains(e.target)&&e.target!==anchor){cpEl?.remove();cpEl=null;document.removeEventListener('click',h);}});},10);
+}
+
+// ── ANALYSIS SELECTS ─────────────────────────────────────────
+function refreshSelects(){
+  const ids=['z-fn','ex-fn','int-fn','ix-f1','ix-f2','dv-fn','tbl-fn'];
+  ids.forEach(id=>{
+    const el=document.getElementById(id); if(!el)return;
+    const pv=el.value; el.innerHTML='';
+    S.fns.forEach((f,i)=>{
+      if(f.mode!=='cartesian'||!f.expr)return;
+      const o=document.createElement('option');
+      o.value=i; o.textContent=`f${i+1}: ${f.expr.slice(0,18)}`;
+      el.appendChild(o);
+    });
+    el.value=pv;
+  });
+}
+
+// ── NUMERICAL METHODS ────────────────────────────────────────
+function newton(fn,x0,tol=1e-10,iter=80){
+  let x=x0;
+  for(let i=0;i<iter;i++){
+    const fx=ev(fn.expr,{x}); const h=Math.abs(x)*1e-7+1e-10;
+    const df=(ev(fn.expr,{x:x+h})-ev(fn.expr,{x:x-h}))/(2*h);
+    if(Math.abs(df)<1e-15)break;
+    const nx=x-fx/df; if(Math.abs(nx-x)<tol)return nx; x=nx;
+  }
+  return x;
+}
+
+function findExtr(fn,x0,tol=1e-10,iter=80){
+  // zero of f'
+  let x=x0;
+  for(let i=0;i<iter;i++){
+    const h=Math.abs(x)*1e-7+1e-10;
+    const d1=(ev(fn.expr,{x:x+h})-ev(fn.expr,{x:x-h}))/(2*h);
+    const d2=(ev(fn.expr,{x:x+2*h})-2*ev(fn.expr,{x})+ev(fn.expr,{x:x-2*h}))/(4*h*h);
+    if(Math.abs(d2)<1e-15)break;
+    const nx=x-d1/d2; if(Math.abs(nx-x)<tol){x=nx;break;} x=nx;
+  }
+  return{x,y:ev(fn.expr,{x})};
+}
+
+function integrate(fn,a,b,n=8000){
+  const dx=(b-a)/n; let sum=0;
+  for(let i=0;i<=n;i++){
+    const x=a+i*dx, y=ev(fn.expr,{x}); if(!isFinite(y))continue;
+    sum+=(i===0||i===n?0.5:1)*y*dx;
+  }
+  return sum;
+}
+
+function intersect(f1,f2,x0,tol=1e-10,iter=80){
+  let x=x0;
+  for(let i=0;i<iter;i++){
+    const h=Math.abs(x)*1e-7+1e-10;
+    const fx=ev(f1.expr,{x})-ev(f2.expr,{x});
+    const df=(ev(f1.expr,{x:x+h})-ev(f1.expr,{x:x-h})-ev(f2.expr,{x:x+h})+ev(f2.expr,{x:x-h}))/(2*h);
+    if(Math.abs(df)<1e-15)break;
+    const nx=x-fx/df; if(Math.abs(nx-x)<tol)return{x:nx,y:ev(f1.expr,{x:nx})}; x=nx;
+  }
+  return{x,y:ev(f1.expr,{x})};
+}
+
+function derivative(fn,x0){
+  const h=Math.abs(x0)*1e-7+1e-8;
+  return(ev(fn.expr,{x:x0+h})-ev(fn.expr,{x:x0-h}))/(2*h);
+}
+
+function addMarker(x,y,color,label){
+  S.markers.push({x,y,color,label});
+  if(S.markers.length>30)S.markers.shift();
+}
+
+function showResult(id,txt){
+  const el=document.getElementById(id); el.style.display='block'; el.textContent=txt;
+}
+
+// ── ANALYSIS ACTIONS ─────────────────────────────────────────
+document.getElementById('btn-zero').addEventListener('click',()=>{
+  const fn=S.fns[+document.getElementById('z-fn').value];
+  const x0=parseFloat(document.getElementById('z-x').value);
+  if(!fn||isNaN(x0))return;
+  const xz=newton(fn,x0);
+  const yz=ev(fn.expr,{x:xz});
+  if(Math.abs(yz)>0.01){showResult('r-zero',`No zero found near x = ${fmt(x0)}`);}
+  else{showResult('r-zero',`Zero at x ≈ ${fmt(xz)}`);addMarker(xz,0,fn.color,`0`);render();}
+});
+
+document.getElementById('btn-min').addEventListener('click',()=>doExtr('min'));
+document.getElementById('btn-max').addEventListener('click',()=>doExtr('max'));
+function doExtr(type){
+  const fn=S.fns[+document.getElementById('ex-fn').value];
+  const x0=parseFloat(document.getElementById('ex-x').value);
+  if(!fn||isNaN(x0))return;
+  const{x,y}=findExtr(fn,x0);
+  showResult('r-ex',`${type==='min'?'Min':'Max'} at (${fmt(x)}, ${fmt(y)})`);
+  addMarker(x,y,fn.color,type==='min'?'▼':'▲'); render();
+}
+
+document.getElementById('btn-int').addEventListener('click',()=>{
+  const fn=S.fns[+document.getElementById('int-fn').value];
+  const a=parseFloat(document.getElementById('int-a').value);
+  const b=parseFloat(document.getElementById('int-b').value);
+  if(!fn||isNaN(a)||isNaN(b))return;
+  const result=integrate(fn,Math.min(a,b),Math.max(a,b));
+  showResult('r-int',`∫[${fmt(a)}, ${fmt(b)}] f(x) dx ≈ ${fmt(result)}`);
+  S.shading={fnIdx:S.fns.indexOf(fn),a:Math.min(a,b),b:Math.max(a,b)}; render();
+});
+
+document.getElementById('btn-ix').addEventListener('click',()=>{
+  const f1=S.fns[+document.getElementById('ix-f1').value];
+  const f2=S.fns[+document.getElementById('ix-f2').value];
+  const x0=parseFloat(document.getElementById('ix-x').value);
+  if(!f1||!f2||isNaN(x0))return;
+  const{x,y}=intersect(f1,f2,x0);
+  const diff=Math.abs(ev(f1.expr,{x})-ev(f2.expr,{x}));
+  if(diff>0.01){showResult('r-ix',`No intersection near x = ${fmt(x0)}`);}
+  else{showResult('r-ix',`Intersection at (${fmt(x)}, ${fmt(y)})`);addMarker(x,y,'#8B4513','✕');render();}
+});
+
+document.getElementById('btn-dv').addEventListener('click',()=>{
+  const fn=S.fns[+document.getElementById('dv-fn').value];
+  const x0=parseFloat(document.getElementById('dv-x').value);
+  if(!fn||isNaN(x0))return;
+  const d=derivative(fn,x0);
+  showResult('r-dv',`f′(${fmt(x0)}) ≈ ${fmt(d)}`);
+  addMarker(x0,ev(fn.expr,{x:x0}),fn.color,`f′=${fmt(d)}`); render();
+});
+
+// ── TABLE ────────────────────────────────────────────────────
+document.getElementById('btn-tbl').addEventListener('click',()=>{
+  const fn=S.fns[+document.getElementById('tbl-fn').value];
+  const s=parseFloat(document.getElementById('tbl-s').value);
+  const e=parseFloat(document.getElementById('tbl-e').value);
+  const st=parseFloat(document.getElementById('tbl-st').value);
+  if(!fn||isNaN(s)||isNaN(e)||isNaN(st)||st<=0)return;
+  const rows=[];
+  for(let x=s;x<=e+st*0.0001;x+=st) rows.push([x,ev(fn.expr,{x})]);
+  document.getElementById('tbl-out').innerHTML=`
+    <table class="vtbl"><thead><tr><th>x</th><th>f(x)</th></tr></thead>
+    <tbody>${rows.map(([x,y])=>`<tr><td>${fmt(x)}</td><td>${isFinite(y)?fmt(y):'—'}</td></tr>`).join('')}</tbody></table>`;
+});
+
+// ── CANVAS EVENTS ────────────────────────────────────────────
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const r=cv.getBoundingClientRect();
+  zoom(e.deltaY>0?1.15:0.87, e.clientX-r.left, e.clientY-r.top);
+},{passive:false});
+
+cv.addEventListener('mousedown',e=>{
+  if(e.button!==0)return;
+  const r=cv.getBoundingClientRect();
+  const sx=e.clientX-r.left, sy=e.clientY-r.top;
+  if(S.tool==='shade'){
+    const[wx]=s2w(sx,sy);
+    S.shadePts.push(wx);
+    if(S.shadePts.length===1){
+      document.getElementById('trace-msg').textContent=`Shade ∫: a = ${fmt(wx)} — click to set b`;
+    } else {
+      const a=Math.min(...S.shadePts), b=Math.max(...S.shadePts);
+      S.shading={fnIdx:S.shadeFnIdx,a,b};
+      S.shadePts=[];
+      const fn=S.fns[S.shadeFnIdx];
+      if(fn){
+        const result=integrate(fn,a,b);
+        document.getElementById('trace-msg').textContent=`∫[${fmt(a)}, ${fmt(b)}] ≈ ${fmt(result)}`;
+      }
+      render();
+    }
+    return;
+  }
+  if(S.tool==='pan'){S.drag={x:sx,y:sy};}
+});
+
+cv.addEventListener('mousemove',e=>{
+  const r=cv.getBoundingClientRect();
+  const sx=e.clientX-r.left, sy=e.clientY-r.top;
+  const[wx,wy]=s2w(sx,sy);
+  document.getElementById('sx').textContent=fmt(wx);
+  document.getElementById('sy').textContent=fmt(wy);
+
+  if(S.tool==='trace'){S.traceX=wx;render();return;}
+  if(S.tool==='tangent'){S.tangentX=wx;render();return;}
+  if(S.drag&&S.tool==='pan'){
+    pan(sx-S.drag.x, sy-S.drag.y);
+    S.drag={x:sx,y:sy};
+  }
+});
+
+cv.addEventListener('mouseup',()=>{S.drag=null;});
+cv.addEventListener('mouseleave',()=>{
+  S.drag=null;
+  document.getElementById('sx').textContent='–';
+  document.getElementById('sy').textContent='–';
+  if(S.tool==='trace'||S.tool==='tangent'){
+    S.traceX=null; S.tangentX=null;
+    document.getElementById('trace-msg').textContent='';
+    render();
+  }
+});
+
+// touch
+let tLast=null, tDist=null;
+cv.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  const r=cv.getBoundingClientRect();
+  if(e.touches.length===1){
+    tLast={x:e.touches[0].clientX-r.left,y:e.touches[0].clientY-r.top};
+  } else if(e.touches.length===2){
+    tDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    tLast=null;
+  }
+},{passive:false});
+
+cv.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  const r=cv.getBoundingClientRect();
+  if(e.touches.length===1&&tLast){
+    const nx=e.touches[0].clientX-r.left, ny=e.touches[0].clientY-r.top;
+    if(S.tool==='trace'){const[wx]=s2w(nx,ny);S.traceX=wx;render();}
+    else pan(nx-tLast.x, ny-tLast.y);
+    tLast={x:nx,y:ny};
+  } else if(e.touches.length===2&&tDist!==null){
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    const cx_=(e.touches[0].clientX+e.touches[1].clientX)/2-r.left;
+    const cy_=(e.touches[0].clientY+e.touches[1].clientY)/2-r.top;
+    zoom(tDist/d,cx_,cy_); tDist=d;
+  }
+},{passive:false});
+
+cv.addEventListener('touchend',e=>{tLast=null; if(e.touches.length<2)tDist=null;});
+
+// ── TOOLBAR ──────────────────────────────────────────────────
+document.querySelectorAll('.t-btn[data-tool]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    S.tool=b.dataset.tool;
+    S.traceX=null; S.tangentX=null; S.shadePts=[];
+    document.querySelectorAll('.t-btn[data-tool]').forEach(x=>x.classList.toggle('on',x===b));
+    cv.style.cursor=S.tool==='pan'?'grab':'crosshair';
+    if(S.tool==='shade'){
+      const fnIdx=S.fns.findIndex(f=>f.mode==='cartesian'&&f.expr&&f.on);
+      S.shadeFnIdx=fnIdx>=0?fnIdx:0;
+      document.getElementById('trace-msg').textContent='Click to set integral start (a)';
+    } else {
+      document.getElementById('trace-msg').textContent='';
+    }
+    S.shading=S.tool==='shade'?null:S.shading;
+    render();
+  });
+});
+
+document.getElementById('tb-zi').addEventListener('click',()=>zoom(0.7));
+document.getElementById('tb-zo').addEventListener('click',()=>zoom(1.4));
+document.getElementById('tb-reset').addEventListener('click',()=>{
+  S.view={xMin:-10,xMax:10,yMin:-7.5,yMax:7.5}; syncWin(); render();
+});
+document.getElementById('tb-clear').addEventListener('click',()=>{
+  S.markers=[]; S.shading=null; S.shadePts=[]; render();
+  document.getElementById('trace-msg').textContent='';
+});
+document.getElementById('tb-png').addEventListener('click',()=>{
+  const a=document.createElement('a'); a.download='graph.png'; a.href=cv.toDataURL('image/png'); a.click();
+});
+
+// ── SIDEBAR TABS ─────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const t=b.dataset.tab;
+    document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
+    document.querySelectorAll('.pane').forEach(x=>x.classList.toggle('on',x.id===`pane-${t}`));
+    if(t==='ana'||t==='tbl')refreshSelects();
+  });
+});
+
+// ── WINDOW PANEL ─────────────────────────────────────────────
+document.getElementById('apply-win').addEventListener('click',()=>{
+  const xMin=parseFloat(document.getElementById('xmin').value);
+  const xMax=parseFloat(document.getElementById('xmax').value);
+  const yMin=parseFloat(document.getElementById('ymin').value);
+  const yMax=parseFloat(document.getElementById('ymax').value);
+  const tMin=parseFloat(document.getElementById('tmin').value);
+  const tMax=parseFloat(document.getElementById('tmax').value);
+  const tSteps=parseInt(document.getElementById('tsteps').value);
+  if([xMin,xMax,yMin,yMax].some(isNaN)||xMin>=xMax||yMin>=yMax)return;
+  S.view={xMin,xMax,yMin,yMax};
+  if(!isNaN(tMin))S.tMin=tMin; if(!isNaN(tMax))S.tMax=tMax;
+  if(!isNaN(tSteps))S.tSteps=Math.max(100,tSteps);
+  render();
+});
+
+document.querySelectorAll('[data-preset]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    switch(b.dataset.preset){
+      case'standard':S.view={xMin:-10,xMax:10,yMin:-10,yMax:10};break;
+      case'trig':S.view={xMin:-2*Math.PI,xMax:2*Math.PI,yMin:-2,yMax:2};break;
+      case'unit':S.view={xMin:-1.6,xMax:1.6,yMin:-1.6,yMax:1.6};break;
+      case'fit':fitY();return;
+      case'zi':zoom(0.5);return;
+      case'zo':zoom(2);return;
+    }
+    syncWin(); render();
+  });
+});
+
+function fitY(){
+  const{xMin,xMax}=S.view; const pts=[];
+  S.fns.forEach(f=>{
+    if(!f.on||!f.expr||f.mode!=='cartesian')return;
+    for(let i=0;i<=400;i++){const x=xMin+i*(xMax-xMin)/400;const y=ev(f.expr,{x});if(isFinite(y))pts.push(y);}
+  });
+  if(!pts.length)return;
+  const mn=Math.min(...pts), mx=Math.max(...pts), pad=(mx-mn)*0.12||1;
+  S.view.yMin=mn-pad; S.view.yMax=mx+pad; syncWin(); render();
+}
+
+document.getElementById('chk-grid').addEventListener('change',e=>{S.grid=e.target.checked;render();});
+document.getElementById('chk-axes').addEventListener('change',e=>{S.axes=e.target.checked;render();});
+document.getElementById('chk-labels').addEventListener('change',e=>{S.labels=e.target.checked;render();});
+
+// ── KEYBOARD SHORTCUTS ────────────────────────────────────────
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  switch(e.key){
+    case'Escape':document.querySelector('.t-btn[data-tool="pan"]').click();break;
+    case't':case'T':document.querySelector('.t-btn[data-tool="trace"]').click();break;
+    case'g':case'G':document.getElementById('chk-grid').click();break;
+    case'+':case'=':zoom(0.7);break;
+    case'-':zoom(1.4);break;
+    case'ArrowLeft':e.preventDefault();pan(-cv.width*0.15,0);break;
+    case'ArrowRight':e.preventDefault();pan(cv.width*0.15,0);break;
+    case'ArrowUp':e.preventDefault();pan(0,-cv.height*0.15);break;
+    case'ArrowDown':e.preventDefault();pan(0,cv.height*0.15);break;
+    case'r':case'R':document.getElementById('tb-reset').click();break;
+  }
+});
+
+// ── INIT ─────────────────────────────────────────────────────
+function init(){
+  const f1=mkFn('sin(x)','#C0392B');
+  const f2=mkFn('cos(x)','#2980B9');
+  S.fns.push(f1,f2);
+  renderFnList(); refreshSelects(); resize();
+}
+
+init();
+</script>
+</body>
+</html>
